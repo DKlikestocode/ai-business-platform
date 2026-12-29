@@ -19,16 +19,13 @@ import {
   getDemoChatExampleMessage,
   type TradeDemoChatExampleKey,
 } from "@/lib/demo-chat-examples";
+import { createDemoChatConversationId } from "@/lib/demo-chat-conversation";
 import { formatUserFacingError } from "@/lib/errors";
 import { getErrorMessages } from "@/lib/i18n-error-messages";
 import { Link } from "@/i18n/navigation";
 import { translateWithTradeOverride } from "@/lib/trade-copy";
 import { tradeNamespace } from "@/lib/trades/types";
 import type { CompanySettings } from "@/lib/types";
-
-export function createDemoChatConversationId(): string {
-  return `demo-chat-${Date.now()}`;
-}
 
 interface ChatMessage {
   id: string;
