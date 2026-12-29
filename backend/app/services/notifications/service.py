@@ -2,6 +2,8 @@ import logging
 
 from datetime import datetime
 
+import httpx
+
 from app.agents.lead_agent.contact_validation import is_valid_email, is_valid_phone
 from app.agents.lead_agent.urgency import meets_notification_min_urgency
 from app.agents.lead_agent.models import QualificationStatus
@@ -9,6 +11,7 @@ from app.agents.lead_agent.repository import LeadRepository
 from app.db.models.company import Company
 from app.db.models.enums import ConversationChannel
 from app.db.models.lead import Lead
+from app.domain.exceptions import NotificationDeliveryError
 from app.services.notifications.interface import EmailMessage, EmailProvider
 from app.services.notifications.lead_email_template import build_owner_lead_notification
 from app.services.notifications.recipient import resolve_notification_recipient
@@ -43,8 +46,14 @@ class NotificationService:
         if lead.notification_sent_at is not None:
             return False
 
+        is_qualified = lead.qualification_status == QualificationStatus.QUALIFIED.value
+        if is_qualified and not company.notify_on_new_lead:
+            return False
+        if not is_qualified and not company.notify_on_contactable_lead:
+            return False
+
         if channel == ConversationChannel.WEB:
-            if lead.qualification_status != QualificationStatus.QUALIFIED.value:
+            if not is_qualified:
                 return False
         else:
             contactable_allowed = lead.contactable or channel == ConversationChannel.WHATSAPP
@@ -97,7 +106,8 @@ class NotificationService:
             body=plain_body,
             html=html_body,
         )
-        await self._provider.send_email(message)
+        if not await self._try_send_automatic_email(message, lead=lead, kind="owner notification"):
+            return False
         self._lead_repository.mark_notification_sent(lead.id)
         logger.info("Sent lead notification for lead %s to %s", lead.id, recipient)
         return True
@@ -135,9 +145,11 @@ class NotificationService:
                 subject=f"Ihre Anfrage bei {company.name}",
                 body=self._build_customer_confirmation_email_body(company=company, lead=lead),
             )
-            await self._provider.send_email(message)
-            sent_any = True
-            logger.info("Sent customer confirmation email for lead %s to %s", lead.id, lead.email)
+            sent_any = await self._try_send_automatic_email(
+                message, lead=lead, kind="customer confirmation",
+            )
+            if sent_any:
+                logger.info("Sent customer confirmation email for lead %s to %s", lead.id, lead.email)
 
         if is_valid_phone(lead.phone) and self._sms_provider is not None:
             sms = SmsMessage(
@@ -151,6 +163,28 @@ class NotificationService:
         if sent_any:
             self._lead_repository.mark_customer_confirmation_sent(lead.id)
         return sent_any
+
+    async def _try_send_automatic_email(
+        self,
+        message: EmailMessage,
+        *,
+        lead: Lead,
+        kind: str,
+    ) -> bool:
+        """Keep a saved inquiry usable if the email provider rejects delivery."""
+        try:
+            await self._provider.send_email(message)
+        except (httpx.HTTPError, NotificationDeliveryError) as exc:
+            status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            logger.warning(
+                "Automatic %s email for lead %s failed (%s, HTTP status=%s).",
+                kind,
+                lead.id,
+                type(exc).__name__,
+                status,
+            )
+            return False
+        return True
 
     async def send_appointment_confirmation_email(
         self,
