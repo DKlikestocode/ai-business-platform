@@ -5,6 +5,10 @@ on:
     branches: [chore/readme-screenshots]
     paths: [.github/workflows/readme-screenshot-capture.yml]
 
+concurrency:
+  group: readme-screenshot-capture
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -91,7 +95,7 @@ jobs:
                       admin_email="preview@example.com",
                       admin_password="PreviewOnlyTest123!",
                       company_slug="musterbetrieb-demo",
-                      trade="shk",
+                      trade="skh",
                   ),
               )
               repo = IntakeRepository(session)
@@ -152,6 +156,9 @@ jobs:
               page.wait_for_url("**/intake")
               expect(page.locator(".intake-card")).to_have_count(3, timeout=60000)
               expect(page.get_by_text("Mehmet Kaya", exact=True)).to_be_visible()
+              if page.locator(".getting-started-overlay-panel.is-open").is_visible():
+                  page.locator(".getting-started-overlay-close").click()
+                  expect(page.locator(".getting-started-overlay-panel.is-open")).to_have_count(0)
               page.evaluate("document.fonts.ready")
               page.screenshot(path=output / "02-intake-inbox.png", full_page=True, animations="disabled")
               page.locator(".intake-card").filter(has_text="Mehmet Kaya").click()
