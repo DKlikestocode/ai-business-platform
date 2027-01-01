@@ -2,6 +2,22 @@
 
 Multi-agent platform with a shared core, specialized agents, and a management dashboard.
 
+## Product walkthrough
+
+The AI Anfragen-Assistent turns service-business inquiries into a central inbox for human review and follow-up. The screenshots are from the running German-language application in a test environment, using the repository’s [synthetic email/PDF fixtures](backend/tests/fixtures/shk-anfragen-testpaket-v1). Inbox records were populated with the expected extraction results; these are UI demonstrations, not a live LLM evaluation or evidence of real customer use.
+
+**1. Product landing page** — website inquiry capture and the assistant’s user-facing experience.
+
+![AI Anfragen-Assistent landing page with an example website chat](docs/screenshots/01-landing.png)
+
+**2. Unified intake inbox** — incoming requests with status, source, attachments, and an indication of which cases require review.
+
+![Unified intake inbox showing synthetic email inquiries and their review statuses](docs/screenshots/02-intake-inbox.png)
+
+**3. Human-in-the-loop review** — examine the original email and PDF attachment, resolve contradictory information, and correct the structured request before approval or CSV export.
+
+![Review screen for an inquiry with contradictory postal codes and a PDF attachment](docs/screenshots/03-human-review.png)
+
 ## Architecture
 
 ```
